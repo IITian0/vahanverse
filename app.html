@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%230B6E4F%27/%3E%3Cpath d=%27M18 4 8 18h7l-2 10 11-15h-7l1-9z%27 fill=%27%23F2B90C%27/%3E%3C/svg%3E">
+
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VahanVerse platform — EV charging gaps across India</title>
+<meta name="description" content="National EV charging gap platform: 30,594 public chargers, VAHAN 2025 registrations, district gap scores, charger requirement estimates and highway corridor gaps.">
+<link rel="stylesheet" href="web/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="web/app.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="index.html" title="Back to the project page">
+    <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 18 18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"><path d="M10 1 3 10h5l-1 7 7-9H9l1-7z"/></svg></span>
+    <b>VahanVerse</b>
+  </a>
+  <nav aria-label="Platform sections">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-v="map" aria-selected="true">Map</button>
+      <button role="tab" data-v="dash" aria-selected="false">Dashboard</button>
+      <button role="tab" data-v="plan" aria-selected="false">Plan chargers</button>
+      <button role="tab" data-v="corr" aria-selected="false">Highways</button>
+      <button role="tab" data-v="method" aria-selected="false">Method &amp; data</button>
+    </div>
+  </nav>
+  <div class="bar-meta"><span class="stamp" id="stamp">Loading data…</span></div>
+</header>
+
+<!-- ======================= MAP -->
+<section class="view on" id="v-map" aria-label="National map">
+  <div class="mapwrap">
+    <div id="map" role="application" aria-label="Map of India showing EV charging gaps"></div>
+
+    <div class="ctl ctl-layers">
+      <h3>Map layers</h3>
+      <div class="seg" role="group" aria-label="Level">
+        <button data-level="district" aria-pressed="true">Districts</button>
+        <button data-level="state" aria-pressed="false">States</button>
+      </div>
+      <label class="field"><span>Colour areas by</span>
+        <select id="metric">
+          <option value="gap">Charging gap score (0–100)</option>
+          <option value="ev_per_station">EVs registered per public station</option>
+          <option value="pop_unserved_share">People more than 10 km from a station</option>
+          <option value="st_per_lakh">Public stations per lakh people</option>
+          <option value="med_km_dc">Median distance to DC charging (km)</option>
+        </select>
+      </label>
+      <label class="chk"><input type="checkbox" id="l-chg" checked> Public stations
+        <span style="margin-left:auto;display:flex;gap:5px;align-items:center"><i class="dot" style="background:var(--ac)"></i><i class="dot" style="background:var(--dc)"></i><i class="dot" style="background:var(--fast)"></i></span></label>
+      <div style="padding-left:23px;font-size:12px;color:var(--ink-2);margin:-2px 0 4px">
+        <label class="chk" style="font-size:12px;margin:2px 0"><input type="checkbox" class="ctype" value="ac" checked> AC only</label>
+        <label class="chk" style="font-size:12px;margin:2px 0"><input type="checkbox" class="ctype" value="dc" checked> DC under 50 kW</label>
+        <label class="chk" style="font-size:12px;margin:2px 0"><input type="checkbox" class="ctype" value="fast" checked> DC 50 kW and above</label>
+      </div>
+      <label class="chk"><input type="checkbox" id="l-hex"> Access grid (distance to nearest station)</label>
+      <label class="chk"><input type="checkbox" id="l-corr"> Highway corridors</label>
+      <label class="chk"><input type="checkbox" id="l-tiles"> Street basemap <small style="color:var(--ink-3)">(needs internet)</small></label>
+    </div>
+
+    <div class="ctl ctl-search">
+      <input type="search" id="q" placeholder="Find a district or state" aria-label="Find a district or state" autocomplete="off">
+      <div class="results" id="qres" hidden></div>
+    </div>
+
+    <div class="ctl ctl-legend" id="legend" aria-live="polite"></div>
+  </div>
+
+  <aside class="side" id="side" aria-live="polite"></aside>
+</section>
+
+<!-- ======================= DASHBOARD -->
+<section class="view" id="v-dash" aria-label="Decision dashboard">
+  <div class="page"><div class="wrap">
+    <div class="pagehead">
+      <div><h1>Where India's chargers fall short</h1>
+      <p>Indicators for every state and district, ranked for action. Change the weights to see how the priority list moves. Nothing here is hidden: each score is a published formula over the numbers in the tables.</p></div>
+    </div>
+    <div class="grid g-4" id="kpis"></div>
+
+    <div class="grid g-2" style="margin-top:16px">
+      <div class="card">
+        <h3>Districts to act on first</h3>
+        <p class="sub">Highest gap score, among districts with at least 5 lakh people. Click one to open it on the map.</p>
+        <div id="prio"></div>
+      </div>
+      <div class="card">
+        <h3>Weights behind the gap score</h3>
+        <p class="sub">Each indicator is ranked 0–1 across all districts, then weighted. Weights rescale to sum to 1.</p>
+        <div id="weights"></div>
+        <div class="btn-row"><button class="btn ghost" id="w-reset">Reset to published weights</button></div>
+        <div id="wshift" class="note"></div>
+      </div>
+    </div>
+
+    <div class="grid g-2" style="margin-top:16px">
+      <div class="card">
+        <h3>EVs registered per public station, by state</h3>
+        <p class="sub">2025 VAHAN registrations ÷ public stations in the merged open dataset. National line marked.</p>
+        <div id="ch-ratio"></div>
+      </div>
+      <div class="card">
+        <h3>Two counts of the same chargers</h3>
+        <p class="sub">Official Ministry of Power count (Dec 2025) against stations we could geolocate from 12 open sources (Dec 2026). The gap between them is the fragmentation this platform fixes.</p>
+        <div id="ch-recon"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h3>State table</h3>
+      <p class="sub">Click a column to sort. <span class="tag real">real</span> read from a dataset · <span class="tag model">modelled</span> estimated by VahanVerse.</p>
+      <div class="scroll" id="stable"></div>
+      <div class="btn-row" style="margin-top:12px"><button class="btn ghost" id="dl-states">Download state table (CSV)</button><button class="btn ghost" id="dl-dists">Download district table (CSV)</button></div>
+    </div>
+
+    <div class="grid g-2" style="margin-top:16px">
+      <div class="card"><h3>Who runs the stations</h3><p class="sub">Top operators by number of stations in the merged dataset.</p><div id="ch-ops"></div></div>
+      <div class="card"><h3>How fast is public charging</h3><p class="sub">Share of stations that offer DC charging, and DC at 50 kW and above, by state (top 15 by station count).</p><div id="ch-dc"></div></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ======================= PLANNER -->
+<section class="view" id="v-plan" aria-label="Charger requirement planner">
+  <div class="page"><div class="wrap">
+    <div class="pagehead">
+      <div><h1>How many chargers, and where</h1>
+      <p>Pick a place and a year. VahanVerse estimates charging demand from the EV fleet, converts it to charge points, compares that with what is installed, and proposes sites that reach the most unserved people first.</p></div>
+    </div>
+    <div class="plan">
+      <div class="card ctrls">
+        <h3>Place and year</h3>
+        <div class="seg" role="group" aria-label="Scope type" id="scope-type">
+          <button data-s="state" aria-pressed="false">State</button>
+          <button data-s="district" aria-pressed="true">District</button>
+          <button data-s="city" aria-pressed="false">City</button>
+        </div>
+        <label class="field" id="f-state"><span>State</span><select id="p-state"></select></label>
+        <label class="field" id="f-dist"><span>District</span><select id="p-dist"></select></label>
+        <label class="field" id="f-city" hidden><span>City</span><select id="p-city"></select></label>
+        <div class="rng"><label>Target year <b id="o-year" class="num"></b></label><input type="range" id="p-year" min="2026" max="2032" step="1" value="2030"></div>
+        <div class="rng"><label>EV registrations growth per year <b id="o-g" class="num"></b></label><input type="range" id="p-g" min="0" max="50" step="1" value="20"></div>
+        <div class="rng"><label>Access target: people within reach <b id="o-cov" class="num"></b></label><input type="range" id="p-cov" min="50" max="99" step="1" value="90"></div>
+        <details class="adv">
+          <summary>Vehicle and charger assumptions</summary>
+          <table class="segtable" id="segtable"></table>
+          <div class="rng" style="margin-top:10px"><label>AC point use, hours per day <b id="o-hac" class="num"></b></label><input type="range" id="p-hac" min="2" max="12" step="0.5" value="5"></div>
+          <div class="rng"><label>DC point use, hours per day <b id="o-hdc" class="num"></b></label><input type="range" id="p-hdc" min="2" max="12" step="0.5" value="4"></div>
+          <button class="btn ghost" id="p-reset" style="margin-top:4px">Reset assumptions</button>
+        </details>
+        <p class="note">Every input here is an assumption with a source on the Method page. Defaults reproduce the published result.</p>
+      </div>
+      <div>
+        <div class="card" style="margin-bottom:16px">
+          <h3 id="r-title">—</h3>
+          <p class="sub" id="r-sub"></p>
+          <div class="flow" id="r-flow"></div>
+          <div class="res-big" id="r-big" style="margin-top:12px"></div>
+          <p class="why" id="r-why" style="margin-top:10px"></p>
+        </div>
+        <div class="plan-out">
+          <div class="card"><h3>Proposed sites</h3><p class="sub" id="s-sub"></p><div id="planmap"></div></div>
+          <div class="card"><h3>Site list</h3><p class="sub">Ranked by people newly brought within reach. Coordinates are cell centres, for field survey.</p><div class="scroll" id="s-table" style="max-height:380px"></div>
+            <div class="btn-row" style="margin-top:10px"><button class="btn" id="dl-sites">Download sites (CSV)</button><button class="btn ghost" id="dl-plan">Download plan summary</button></div></div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ======================= CORRIDORS -->
+<section class="view" id="v-corr" aria-label="Highway corridors">
+  <div class="page"><div class="wrap">
+    <div class="pagehead">
+      <div><h1>Highway corridors against the 20 km rule</h1>
+      <p>The Ministry of Power's 2024 guidelines ask for a public station every 20 km along highways, and fast charging every 100 km for long-range and heavy EVs. Each corridor below is checked stretch by stretch.</p></div>
+    </div>
+    <div class="corr">
+      <div class="clist" id="clist"></div>
+      <div>
+        <div class="card" style="margin-bottom:16px"><h3 id="c-title"></h3><p class="sub" id="c-sub"></p><div id="c-kpi" class="res-big"></div></div>
+        <div class="card" style="margin-bottom:16px"><h3>Stations along the route, per 20 km</h3><p class="sub">Each bar is a 20 km stretch, start of route on the left. Empty stretches are where a driver has nothing for at least 20 km.</p><div id="c-strip"></div></div>
+        <div class="card"><h3>On the map</h3><p class="sub">Shaded red: stretches longer than 20 km without a station. Violet dots: fast chargers (50 kW+). Yellow pins: proposed sites.</p><div id="corrmap"></div></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ======================= METHOD -->
+<section class="view" id="v-method" aria-label="Method and data">
+  <div class="page"><div class="wrap"><div class="prose" id="method"></div></div></div>
+</section>
+
+<script src="web/vendor/leaflet/leaflet.js"></script>
+<script src="web/vendor/h3-js.umd.js"></script>
+<script src="web/data/meta.js"></script>
+<script src="web/data/states.js"></script>
+<script src="web/data/districts.js"></script>
+<script src="web/data/geo.js"></script>
+<script src="web/data/chargers.js"></script>
+<script src="web/data/hexes.js"></script>
+<script src="web/data/corridors.js"></script>
+<script src="web/data/cities.js"></script>
+<script src="web/model.js"></script>
+<script src="web/app.js"></script>
+</body>
+</html>
