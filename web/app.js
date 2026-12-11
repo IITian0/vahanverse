@@ -15,6 +15,11 @@
     if (a >= 1e5) return fmt(n / 1e5, a >= 1e6 ? 1 : 2) + " lakh";
     return fmt(n);
   }
+  // Google Maps links: no API key needed, open in the Google Maps app on phones
+  const gmap = (lat, lng) => `https://www.google.com/maps/search/?api=1&query=${(+lat).toFixed(5)},${(+lng).toFixed(5)}`;
+  const gdir = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destination=${(+lat).toFixed(5)},${(+lng).toFixed(5)}`;
+  const gplace = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+  const gmLinks = (lat, lng) => `<span class="gm"><a href="${gmap(lat, lng)}" target="_blank" rel="noopener">Google Maps</a> · <a href="${gdir(lat, lng)}" target="_blank" rel="noopener">Directions</a></span>`;
   const pct = (x, d = 0) => x == null ? "–" : fmt(x * 100, d) + "%";
 
   const RAMP = ["var(--g1)", "var(--g2)", "var(--g3)", "var(--g4)", "var(--g5)"];
@@ -210,7 +215,7 @@
         L.popup({ offset: [0, -4] }).setLatLng([C.lat[bi], C.lng[bi]]).setContent(
           `<b>${esc(C.name[bi])}</b><br>${esc(C.ops[C.op[bi]])}${C.city[bi] ? " · " + esc(C.city[bi]) : ""}<br>` +
           `${C.kw[bi] ? fmt(C.kw[bi], 1) + " kW max" : "power not published"} · ${{ ac: "AC", dc: "DC", fast: "DC 50 kW+" }[chgType(bi)]}<br>` +
-          `<span style="color:#77827C">Listed by ${C.src[bi]} source${C.src[bi] > 1 ? "s" : ""}</span>`).openOn(map);
+          `<span style="color:#77827C">Listed by ${C.src[bi]} source${C.src[bi] > 1 ? "s" : ""}</span><br>${gmLinks(C.lat[bi], C.lng[bi])}`).openOn(map);
       }
     });
 
@@ -422,6 +427,7 @@
       <div class="btn-row">
         <button class="btn" id="plan-here">Plan chargers here</button>
         <button class="btn ghost" id="zoom-here">Zoom to district</button>
+        <a class="btn ghost" href="${gplace(d.name + " district, " + d.state)}" target="_blank" rel="noopener">Open in Google Maps</a>
       </div>
       <p class="note">${st && st.ev2025 ? `${esc(d.state)} registered ${fmt(st.ev2025)} EVs in 2025. VahanVerse splits that total across districts by population, weighted towards urban areas, until RTO-level VAHAN data is loaded.` : `VAHAN publishes no 2025 EV figure for ${esc(d.state)}, so this district is scored on access indicators only.`}</p>`}`;
     $("#back-nat").addEventListener("click", e => { e.preventDefault(); renderNational(); map.flyToBounds([[7, 68], [36, 97.5]], { duration: 0.6 }); });
@@ -766,11 +772,13 @@
     for (const i of idx.slice(0, 6000)) L.circleMarker([C.lat[i], C.lng[i]], { radius: 2.5, stroke: false, fillColor: CAT[chgType(i)], fillOpacity: 0.9, interactive: false }).addTo(pLayer);
     // capacity cells
     cap.slice(0, 40).forEach(c => L.circleMarker([c.lat, c.lng], { radius: 4 + Math.sqrt(c.ac + c.dc * 6) * 0.8, color: "#93330F", weight: 1.5, fillColor: "#CF5A26", fillOpacity: 0.35 })
-      .bindTooltip(`Add ${fmt(c.ac)} AC and ${fmt(c.dc)} DC points here`, { className: "vv-tip" }).addTo(pLayer));
+      .bindTooltip(`Add ${fmt(c.ac)} AC and ${fmt(c.dc)} DC points here`, { className: "vv-tip" })
+      .bindPopup(`<b>Add capacity</b><br>${fmt(c.ac)} AC + ${fmt(c.dc)} DC points<br>${gmLinks(c.lat, c.lng)}`).addTo(pLayer));
     // access sites
     acc.sites.slice(0, acc.sitesToTarget || 30).slice(0, 60).forEach((s, i) => L.marker([s.lat, s.lng], {
       icon: L.divIcon({ className: "", html: `<div style="width:22px;height:22px;border-radius:4px;background:#F2B90C;border:2px solid #16221C;font:700 11px/18px 'Public Sans',sans-serif;text-align:center;color:#16221C">${i + 1}</div>`, iconSize: [22, 22], iconAnchor: [11, 11] }),
-    }).bindTooltip(`Site ${i + 1}: reaches ${big(s.gain)} more people`, { className: "vv-tip" }).addTo(pLayer));
+    }).bindTooltip(`Site ${i + 1}: reaches ${big(s.gain)} more people`, { className: "vv-tip" })
+      .bindPopup(`<b>Site ${i + 1}</b>: new station<br>Reaches ${big(s.gain)} more people<br>${gmLinks(s.lat, s.lng)}`).addTo(pLayer));
     if (bounds && bounds.isValid()) pmap.fitBounds(bounds, { padding: [16, 16] });
     $("#s-sub").innerHTML = `<span style="display:inline-block;width:12px;height:12px;background:#F2B90C;border:1.5px solid #16221C;border-radius:2px;vertical-align:-1px"></span> numbered: new locations, in order. <span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(207,90,38,.4);border:1.5px solid #93330F;vertical-align:-1px"></span> add points to meet demand. Shading: ${scope.type === "city" ? "distance to the nearest station, 1 km cells" : "cells more than 10 km from a station"}.`;
   }
@@ -783,13 +791,13 @@
     cap.slice(0, 25).forEach(c => rows.push({ n: "", kind: "Add capacity", lat: c.lat, lng: c.lng, what: `${fmt(c.ac)} AC + ${fmt(c.dc)} DC`, gain: null }));
     rows.forEach(r => { const pl = M.placeLabel(VV, r.lat, r.lng); r.place = pl ? (pl.km < 2 ? pl.name : `${fmt(pl.km)} km from ${pl.name}`) : "remote area"; });
     siteCache = rows;
-    $("#s-table").innerHTML = rows.length ? `<table class="t"><thead><tr><th>#</th><th>Action</th><th>Near</th><th class="r">Lat, lng</th><th>What</th><th class="r">People reached</th></tr></thead><tbody>${rows.map(r =>
-      `<tr><td>${r.n}</td><td>${r.kind}</td><td>${esc(r.place)}</td><td class="r">${r.lat.toFixed(3)}, ${r.lng.toFixed(3)}</td><td>${r.what}</td><td class="r">${r.gain == null ? "–" : big(r.gain)}</td></tr>`).join("")}</tbody></table>`
+    $("#s-table").innerHTML = rows.length ? `<table class="t"><thead><tr><th>#</th><th>Action</th><th>Near</th><th class="r">Lat, lng</th><th>What</th><th class="r">People reached</th><th>Map</th></tr></thead><tbody>${rows.map(r =>
+      `<tr><td>${r.n}</td><td>${r.kind}</td><td>${esc(r.place)}</td><td class="r">${r.lat.toFixed(3)}, ${r.lng.toFixed(3)}</td><td>${r.what}</td><td class="r">${r.gain == null ? "–" : big(r.gain)}</td><td><a href="${gmap(r.lat, r.lng)}" target="_blank" rel="noopener">Open</a></td></tr>`).join("")}</tbody></table>`
       : `<p>Everyone in this area is already within reach of a station, and installed points cover the estimated demand. Raise the target year or growth to test future need.</p>`;
   }
   function siteRows() {
-    return [["rank", "action", "near", "lat", "lng", "equipment", "people_newly_within_reach"]]
-      .concat(siteCache.map(r => [r.n, r.kind, r.place, r.lat.toFixed(5), r.lng.toFixed(5), r.what, r.gain == null ? "" : Math.round(r.gain)]));
+    return [["rank", "action", "near", "lat", "lng", "equipment", "people_newly_within_reach", "google_maps"]]
+      .concat(siteCache.map(r => [r.n, r.kind, r.place, r.lat.toFixed(5), r.lng.toFixed(5), r.what, r.gain == null ? "" : Math.round(r.gain), gmap(r.lat, r.lng)]));
   }
   function planSummary() {
     const { scope, p, est, acc } = lastPlan;
@@ -806,8 +814,8 @@
       "## Assumptions", "", "| Segment | Share | km/day | kWh/km | Public share | DC share |", "|---|---|---|---|---|---|",
       ...segs.map(s => `| ${s.label} | ${pct(s.mix)} | ${s.km} | ${s.kwh} | ${pct(s.pub)} | ${pct(s.dc)} |`), "",
       `AC point ${M.DEFAULTS.acKW} kW used ${p.hAC} h/day; DC point ${M.DEFAULTS.dcKW} kW used ${p.hDC} h/day. Fleet in 2025 = ${VV.meta.assumptions.fleet_to_2025_reg_ratio} x 2025 registrations.`, "",
-      "## Sites", "", "| # | Action | Near | Lat | Lng | Equipment |", "|---|---|---|---|---|---|",
-      ...siteCache.map(r => `| ${r.n} | ${r.kind} | ${r.place} | ${r.lat.toFixed(4)} | ${r.lng.toFixed(4)} | ${r.what} |`));
+      "## Sites", "", "| # | Action | Near | Lat | Lng | Equipment | Map |", "|---|---|---|---|---|---|---|",
+      ...siteCache.map(r => `| ${r.n} | ${r.kind} | ${r.place} | ${r.lat.toFixed(4)} | ${r.lng.toFixed(4)} | ${r.what} | [Google Maps](${gmap(r.lat, r.lng)}) |`));
     return L_.join("\n");
   }
 
@@ -831,7 +839,10 @@
     $$("#clist button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.c === id)));
     const cs = M.corridorSites(VV, c);
     $("#c-title").innerHTML = `<span class="nh" style="background:var(--mile);font-size:15px;padding:0 6px;border-radius:3px;margin-right:6px">${esc(c.nh)}</span>${esc(c.name)}`;
-    $("#c-sub").textContent = `${fmt(c.len_km)} km. Stations within ${VV.meta.assumptions.corridor_buffer_km} km of the route count as serving it.`;
+    const wp = c.wp, mid = wp.slice(1, -1), step = Math.max(1, Math.ceil(mid.length / 8));
+    const route = `https://www.google.com/maps/dir/?api=1&origin=${wp[0].join(",")}&destination=${wp[wp.length - 1].join(",")}&travelmode=driving` +
+      (mid.length ? `&waypoints=${mid.filter((_, i) => i % step === 0).slice(0, 8).map(p => p.join(",")).join("%7C")}` : "");
+    $("#c-sub").innerHTML = `${fmt(c.len_km)} km. Stations within ${VV.meta.assumptions.corridor_buffer_km} km of the route count as serving it. <a href="${route}" target="_blank" rel="noopener">Drive this route in Google Maps</a>`;
     $("#c-kpi").innerHTML = [
       [fmt(c.stations), "stations along the route", `${fmt(c.fast)} with DC at 50 kW+`],
       [fmt(c.gaps20.length), "stretches over 20 km with no station", `${fmt(c.gap20_km)} km in total`],
@@ -864,16 +875,20 @@
     L.polyline(c.line, { color: "#F2B90C", weight: 2.5 }).addTo(cLayer);
     c.gaps20.forEach(([a, b]) => {
       const pts = []; for (let k = a; k <= b; k += 4) pts.push(cs.at(k)); pts.push(cs.at(b));
-      L.polyline(pts, { color: "#CF5A26", weight: 9, opacity: 0.55 }).bindTooltip(`${fmt(b - a)} km with no station`, { className: "vv-tip", sticky: true }).addTo(cLayer);
+      const mp = cs.at((a + b) / 2);
+      L.polyline(pts, { color: "#CF5A26", weight: 9, opacity: 0.55 }).bindTooltip(`${fmt(b - a)} km with no station`, { className: "vv-tip", sticky: true })
+        .bindPopup(`<b>${fmt(b - a)} km with no station</b><br>km ${fmt(a)} to km ${fmt(b)}<br>${gmLinks(mp[0], mp[1])}`).addTo(cLayer);
     });
     const lb = line.getBounds().pad(0.05);
     for (let i = 0; i < C.lat.length; i++) {
       if (!(C.f[i] & 2) || !lb.contains([C.lat[i], C.lng[i]])) continue;
       let dmin = 1e9; for (let k = 0; k < c.line.length; k += 2) dmin = Math.min(dmin, M.hav(C.lat[i], C.lng[i], c.line[k][0], c.line[k][1]));
-      if (dmin <= 8) L.circleMarker([C.lat[i], C.lng[i]], { radius: 4, color: "#fff", weight: 1, fillColor: CAT.fast, fillOpacity: 1 }).bindTooltip(`${esc(C.name[i])}<br>${C.kw[i] ? fmt(C.kw[i]) + " kW" : ""}`, { className: "vv-tip" }).addTo(cLayer);
+      if (dmin <= 8) L.circleMarker([C.lat[i], C.lng[i]], { radius: 4, color: "#fff", weight: 1, fillColor: CAT.fast, fillOpacity: 1 }).bindTooltip(`${esc(C.name[i])}<br>${C.kw[i] ? fmt(C.kw[i]) + " kW" : ""}`, { className: "vv-tip" })
+        .bindPopup(`<b>${esc(C.name[i])}</b><br>${esc(C.ops[C.op[i]])}${C.kw[i] ? " · " + fmt(C.kw[i]) + " kW" : ""}<br>${gmLinks(C.lat[i], C.lng[i])}`).addTo(cLayer);
     }
     cs.sites.forEach(sv => L.circleMarker(sv.pos, { radius: sv.kind === "fast" ? 7 : 5, color: "#16221C", weight: 1.5, fillColor: "#F2B90C", fillOpacity: 1 })
-      .bindTooltip(`Proposed ${sv.kind === "fast" ? "fast-charging hub (2 × 250 kW for trucks and buses)" : "station"} at km ${fmt(sv.km)}`, { className: "vv-tip" }).addTo(cLayer));
+      .bindTooltip(`Proposed ${sv.kind === "fast" ? "fast-charging hub (2 × 250 kW for trucks and buses)" : "station"} at km ${fmt(sv.km)}`, { className: "vv-tip" })
+      .bindPopup(`<b>Proposed ${sv.kind === "fast" ? "fast-charging hub" : "station"}</b><br>km ${fmt(sv.km)}<br>${gmLinks(sv.pos[0], sv.pos[1])}`).addTo(cLayer));
     setTimeout(() => { cmap.invalidateSize(); cmap.fitBounds(line.getBounds(), { padding: [20, 20] }); }, 0);
   }
 
