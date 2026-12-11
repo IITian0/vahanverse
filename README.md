@@ -24,6 +24,36 @@ India's public chargers are listed across a dozen apps and networks. VAHAN knows
 | Districts with no public station | **31** |
 | Charge points to add by 2030 (India, default assumptions) | **3.7 lakh AC + 32,000 DC** (range 3.3–6.0 lakh points) |
 
+## Screenshots
+
+**National map.** All 726 districts coloured by gap score, with 30,594 public stations by charger type.
+
+![National GIS map](docs/screenshots/map.png)
+
+**District breakdown.** Click any district to see its score, indicators and why it ranks where it does.
+
+![District breakdown](docs/screenshots/district.png)
+
+**Decision dashboard.** KPIs, a priority list and a live weight editor for the gap score.
+
+![Decision dashboard](docs/screenshots/dashboard.png)
+
+**Charger planner.** Demand, AC/DC points needed, cost, peak load and proposed sites for any state, district or city.
+
+![Charger planner](docs/screenshots/planner.png)
+
+**Highway corridors.** Ten national corridors checked against the Ministry of Power's 20 km norm.
+
+![Highway corridor analysis](docs/screenshots/corridors.png)
+
+**Method & data.** Assumptions, sources and limits, inside the product.
+
+![Method and data](docs/screenshots/method.png)
+
+**Project page.**
+
+![Project page](docs/screenshots/home.png)
+
 ## Open it
 
 The platform is static HTML. No server, no build step, no internet needed for the demo.
