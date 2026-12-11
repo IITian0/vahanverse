@@ -1,0 +1,6 @@
+# raw source repos are fetched by pipeline/fetch_sources.sh, not committed
+data/raw/sources/
+__pycache__/
+pipeline/_peek.py
+node_modules/
+.DS_Store
